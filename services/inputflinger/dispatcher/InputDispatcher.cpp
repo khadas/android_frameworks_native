@@ -2141,7 +2141,8 @@ bool InputDispatcher::dispatchMotionLocked(nsecs_t currentTime,
 void InputDispatcher::enqueueDragEventLocked(const sp<WindowInfoHandle>& windowHandle,
                                              bool isExiting, const int32_t rawX,
                                              const int32_t rawY) {
-    const vec2 xy = windowHandle->getInfo()->transform.transform(vec2(rawX, rawY));
+    vec2 xy = windowHandle->getInfo()->transform.transform(vec2(rawX, rawY));
+    xy = vec2(std::round(xy.x), std::round(xy.y));
     std::unique_ptr<DragEntry> dragEntry =
             std::make_unique<DragEntry>(mIdGenerator.nextId(), now(), windowHandle->getToken(),
                                         isExiting, xy.x, xy.y);
@@ -2828,6 +2829,7 @@ void InputDispatcher::finishDragAndDrop(ui::LogicalDisplayId displayId, float x,
                                              mDragState->dragWindow);
     if (dropWindow) {
         vec2 local = dropWindow->getInfo()->transform.transform(x, y);
+        local = vec2(std::round(local.x), std::round(local.y));
         sendDropWindowCommandLocked(dropWindow->getToken(), local.x, local.y);
     } else {
         ALOGW("No window found when drop.");

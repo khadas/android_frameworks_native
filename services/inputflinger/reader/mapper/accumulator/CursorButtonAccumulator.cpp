@@ -90,7 +90,7 @@ uint32_t CursorButtonAccumulator::getButtonState() const {
     }
     if (mBtnRight) {
         result |= mSwapLeftRightButtons ? AMOTION_EVENT_BUTTON_PRIMARY
-                                        : AMOTION_EVENT_BUTTON_SECONDARY;
+                                        : AMOTION_EVENT_BUTTON_BACK;
     }
     if (mBtnMiddle) {
         result |= AMOTION_EVENT_BUTTON_TERTIARY;

@@ -22,6 +22,31 @@ package {
     default_applicable_licenses: ["frameworks_native_license"],
 }
 
+soong_config_module_type {
+    name: "amlogic_display_offset_cc_defaults",
+    module_type: "cc_defaults",
+    config_namespace: "amlogic_display_offset",
+    bool_variables: [
+        "support_display_offset",
+    ],
+    properties: ["cflags",],
+}
+
+soong_config_bool_variable {
+    name: "support_display_offset",
+}
+
+amlogic_display_offset_cc_defaults {
+    name: "amlogic_display_offset_default",
+    soong_config_variables: {
+        support_display_offset: {
+            cflags: [
+                "-DSUPPORT_DISPLAY_OFFSET",
+            ],
+        },
+    },
+}
+
 cc_library_headers {
     name: "libinputreader_headers",
     host_supported: true,
@@ -80,6 +105,7 @@ filegroup {
 cc_defaults {
     name: "libinputreader_defaults",
     srcs: [":libinputreader_sources"],
+    defaults: ["amlogic_display_offset_default",],
     shared_libs: [
         "android.companion.virtualdevice.flags-aconfig-cc",
         "libPlatformProperties",

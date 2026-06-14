@@ -43,6 +43,7 @@
 #include <linux/input-event-codes.h>
 #include <log/log_main.h>
 #include <math/vec2.h>
+#include <cutils/properties.h>
 #include <ui/FloatRect.h>
 
 #include "CursorButtonAccumulator.h"
@@ -1336,6 +1337,28 @@ std::list<NotifyArgs> TouchInputMapper::sync(nsecs_t when, nsecs_t readTime) {
 
     // Sync touch
     syncTouch(when, &next);
+
+#ifdef SUPPORT_DISPLAY_OFFSET
+    if (property_get_int32("sys.input.offset_enable", 0)) {
+        float ox = property_get_int32("sys.input.offset_x", 0);
+        float oy = property_get_int32("sys.input.offset_y", 0);
+
+        ui::Transform t;
+        t.set(-ox, -oy);
+
+        RawPointerData& raw = next.rawPointerData;
+        int outCount = raw.pointerCount;
+        for (int i = 0; i < outCount; i++) {
+            RawPointerData::Pointer& p = raw.pointers[i];
+            int32_t x = p.x;
+            int32_t y = p.y;
+            vec2 result = t.transform(x,  y);
+            // ALOGD("touch inputmap new %fx%f old %dx%d", result.x, result.y, x, y);
+            p.x = static_cast<int32_t>(result.x);
+            p.y = static_cast<int32_t>(result.y);
+        }
+    }
+#endif
 
     // The last RawState is the actually second to last, since we just added a new state
     const RawState& last =

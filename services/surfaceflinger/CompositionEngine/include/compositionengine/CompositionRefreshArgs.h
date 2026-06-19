@@ -102,6 +102,9 @@ struct CompositionRefreshArgs {
 
     // System time for when frame refresh starts. Used for stats.
     nsecs_t refreshStartTime = 0;
+
+    //If set, will always recompose
+    bool alwaysReCompose = false;
 };
 
 } // namespace android::compositionengine

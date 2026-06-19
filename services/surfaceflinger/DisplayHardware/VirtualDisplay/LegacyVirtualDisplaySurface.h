@@ -167,6 +167,7 @@ private:
     const std::string mDisplayName;
     sp<IGraphicBufferProducer> mSource[2]; // indexed by SOURCE_*
     uint32_t mDefaultOutputFormat;
+    uint64_t mDefaultOutputUsage;
 
     // Buffers that HWC has seen before, indexed by HWC slot number.
     // NOTE: The BufferQueue slot number is the same as the HWC slot number.

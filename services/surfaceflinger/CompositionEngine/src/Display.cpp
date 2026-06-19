@@ -303,8 +303,13 @@ void Display::applyCompositionStrategy(const std::optional<DeviceRequestedChange
 
     // Determine what type of composition we are doing from the final state
     auto& state = editState();
-    state.usesClientComposition = anyLayersRequireClientComposition();
-    state.usesDeviceComposition = !allLayersRequireClientComposition();
+    if (std::holds_alternative<HalVirtualDisplayId>(mIdVariant)) {
+        state.usesClientComposition = false;
+        state.usesDeviceComposition = true;
+    } else {
+        state.usesClientComposition = anyLayersRequireClientComposition();
+        state.usesDeviceComposition = !allLayersRequireClientComposition();
+    }
 }
 
 bool Display::getSkipColorTransform() const {

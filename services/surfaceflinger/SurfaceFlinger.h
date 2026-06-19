@@ -1408,6 +1408,9 @@ private:
     bool mLayersRemoved = false;
     bool mLayersAdded = false;
 
+    //when hwc support virtualdisplay,always compose
+    bool mAlwaysReCompose = false;
+
     std::atomic_bool mMustComposite = false;
     std::atomic_bool mGeometryDirty = false;
 

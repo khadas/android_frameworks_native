@@ -343,6 +343,7 @@ protected:
     virtual bool hasPictureProcessing() const = 0;
     virtual int32_t getMaxLayerPictureProfiles() const = 0;
     virtual void applyPictureProfile() = 0;
+    virtual void enableAlwaysReCompose(bool mode) = 0;
 };
 
 } // namespace compositionengine

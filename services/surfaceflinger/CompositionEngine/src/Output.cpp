@@ -450,6 +450,10 @@ void Output::prepare(const compositionengine::CompositionRefreshArgs& refreshArg
     uncacheBuffers(refreshArgs.bufferIdsToUncache);
 }
 
+void Output::enableAlwaysReCompose(bool mode) {
+    mAlwaysRecompose = mode;
+}
+
 ftl::Future<std::monostate> Output::present(
         const compositionengine::CompositionRefreshArgs& refreshArgs) {
     const auto stringifyExpectedPresentTime = [this, &refreshArgs]() -> std::string {
@@ -476,6 +480,7 @@ ftl::Future<std::monostate> Output::present(
                    stringifyExpectedPresentTime().c_str());
     ALOGV(__FUNCTION__);
 
+    enableAlwaysReCompose(refreshArgs.alwaysReCompose);
     updateColorProfile(refreshArgs);
     updateCompositionState(refreshArgs);
     planComposition();
@@ -1155,7 +1160,7 @@ void Output::beginFrame() {
     //   frame, then nothing more until we get new layers.
     // - When a display is created with a private layer stack, we won't
     //   emit any black frames until a layer is added to the layer stack.
-    mMustRecompose = dirty && !(empty && wasEmpty);
+    mMustRecompose = (dirty && !(empty && wasEmpty)) || mAlwaysRecompose;
 
     const char flagPrefix[] = {'-', '+'};
     static_cast<void>(flagPrefix);

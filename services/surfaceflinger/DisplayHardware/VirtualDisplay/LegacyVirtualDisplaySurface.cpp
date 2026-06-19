@@ -55,6 +55,7 @@ LegacyVirtualDisplaySurface::LegacyVirtualDisplaySurface(HWComposer& hwc,
         mDisplayName(name),
         mSource{},
         mDefaultOutputFormat(HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED),
+        mDefaultOutputUsage(GRALLOC_USAGE_HW_COMPOSER),
         mOutputFormat(HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED),
         mOutputUsage(GRALLOC_USAGE_HW_COMPOSER),
         mProducerSlotSource(0),
@@ -89,9 +90,25 @@ LegacyVirtualDisplaySurface::LegacyVirtualDisplaySurface(HWComposer& hwc,
         int sinkFormat;
         sink->query(NATIVE_WINDOW_FORMAT, &sinkFormat);
         mDefaultOutputFormat = sinkFormat;
+        ALOGD("%s: Set format by sink consumer = %u", __func__, mDefaultOutputFormat);
     } else {
         mDefaultOutputFormat = HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED;
+        if (!isBackedByGpu()) {
+            if (sinkUsage & (GRALLOC_USAGE_HW_TEXTURE | GRALLOC_USAGE_HW_RENDER)) {
+                mDefaultOutputFormat = HAL_PIXEL_FORMAT_RGBA_8888;
+            }
+        }
     }
+
+    if (!isBackedByGpu()) {
+        if (!(sinkUsage & GRALLOC_USAGE_HW_VIDEO_ENCODER)) {
+            mDefaultOutputUsage = GRALLOC_USAGE_HW_FB;
+        }
+    }
+
+    ALOGD("%s: Sink usage = 0x%x, Default output usage = 0x%" PRIx64", Default format = %u",
+            __func__, sinkUsage, mDefaultOutputUsage, mDefaultOutputFormat);
+
     mOutputFormat = mDefaultOutputFormat;
 
     sink->setAsyncMode(true);
@@ -166,7 +183,7 @@ status_t LegacyVirtualDisplaySurface::prepareFrame(CompositionType compositionTy
     }
 
     if (mCompositionType != CompositionType::Gpu &&
-        (mOutputFormat != mDefaultOutputFormat || mOutputUsage != GRALLOC_USAGE_HW_COMPOSER)) {
+        (mOutputFormat != mDefaultOutputFormat || mOutputUsage != mDefaultOutputUsage)) {
         // We must have just switched from GPU-only to MIXED or HWC
         // composition. Stop using the format and usage requested by the GPU
         // driver; they may be suboptimal when HWC is writing to the output
@@ -178,7 +195,7 @@ status_t LegacyVirtualDisplaySurface::prepareFrame(CompositionType compositionTy
         // format/usage and get a new buffer when the GPU driver calls
         // dequeueBuffer().
         mOutputFormat = mDefaultOutputFormat;
-        mOutputUsage = GRALLOC_USAGE_HW_COMPOSER;
+        mOutputUsage = mDefaultOutputUsage;
         refreshOutputBuffer();
     }
 

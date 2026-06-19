@@ -628,6 +628,24 @@ sp<IBinder> SurfaceFlinger::createVirtualDisplay(
     // This is to ensure that only root, system, and graphics can request to create a secure
     // display. Secure displays can show secure content so we add an additional restriction on it.
     const uid_t uid = IPCThreadState::self()->getCallingUid();
+
+    {
+        char displaysConfigs[PROPERTY_VALUE_MAX];
+        property_get("debug.sf.display_white_lists", displaysConfigs, "");
+        char *token;
+        bool inWhiteList = false;
+        token = strtok(displaysConfigs, ":");
+        while (token != NULL) {
+            if (displayName.find(token) != std::string::npos) {
+                inWhiteList = true;
+                break;
+            }
+            token = strtok(NULL, ":");
+        }
+        SFTRACE_FORMAT("enableHalVirtualDisplays: %s", displayName.c_str());
+        enableHalVirtualDisplays(inWhiteList);
+    }
+
     if (isSecure && uid != AID_ROOT && uid != AID_GRAPHICS && uid != AID_SYSTEM) {
         ALOGE("Only privileged processes can create a secure display");
         return nullptr;
@@ -691,6 +709,7 @@ status_t SurfaceFlinger::destroyVirtualDisplay(const sp<IBinder>& displayToken) 
 
 void SurfaceFlinger::enableHalVirtualDisplays(bool enable) {
     auto& generator = mVirtualDisplayIdGenerators.hal;
+    mAlwaysReCompose = enable;
     if (!generator && enable) {
         ALOGI("Enabling HAL virtual displays");
         generator = std::make_unique<DisplayIdGenerator<HalVirtualDisplayId>>(
@@ -3175,6 +3194,7 @@ CompositeResultsPerDisplay SurfaceFlinger::composite(
             : std::nullopt;
     refreshArgs.scheduledFrameTime = scheduledFrameTimeOpt;
     refreshArgs.hasTrustedPresentationListener = mNumTrustedPresentationListeners > 0;
+    refreshArgs.alwaysReCompose = mAlwaysReCompose;
     // Store the present time just before calling to the composition engine so we could notify
     // the scheduler.
     const auto presentTime = systemTime();

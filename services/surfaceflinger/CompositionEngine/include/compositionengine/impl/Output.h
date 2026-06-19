@@ -175,6 +175,7 @@ protected:
     const std::string& getNamePlusId() const { return mNamePlusId; }
     const aidl::android::hardware::graphics::composer3::OverlayProperties* getOverlaySupport()
             override;
+    virtual void enableAlwaysReCompose(bool mode) override;
 
 private:
     void dirtyEntireOutput();
@@ -208,6 +209,7 @@ private:
 
     // Whether the content must be recomposed this frame.
     bool mMustRecompose = false;
+    bool mAlwaysRecompose = false;
 };
 
 // This template factory function standardizes the implementation details of the

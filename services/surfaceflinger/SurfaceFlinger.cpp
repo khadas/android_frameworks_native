@@ -2958,14 +2958,16 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
                                               pacesetterFrameTarget.expectedPresentTime().ns(),
                                               flushTransactions, transactionsAreEmpty);
 
+        const scheduler::FrameTarget& frameTarget = mScheduler->getFrameTarget(pacesetterId);
         // Tell VsyncTracker that we are going to present this frame before scheduling
         // setTransactionFlags which will schedule another SF frame. This was if the tracker
         // needs to adjust the vsync timeline, it will be done before the next frame.
         if (mustComposite) {
             mScheduler->getVsyncSchedule()
                     ->getTracker()
-                    .onFrameBegin(pacesetterFrameTarget.expectedPresentTime(),
-                                  pacesetterFrameTarget.lastSignaledFrameTime());
+                    .onFrameBegin(frameTarget.expectedPresentTime(),
+                                  frameTarget.lastSignaledFrameTime());
+
         }
         if (transactionFlushNeeded()) {
             setTransactionFlags(eTransactionFlushNeeded);
@@ -2998,12 +3000,13 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
         initiateDisplayModeChanges();
     }
 
+    const scheduler::FrameTarget& updateFrameTarget = mScheduler->getFrameTarget(pacesetterId);
     updateCursorAsync();
     if (!mustComposite) {
-        updateInputFlinger(vsyncId, pacesetterFrameTarget.frameBeginTime());
+        updateInputFlinger(vsyncId, updateFrameTarget.frameBeginTime());
     }
     doActiveLayersTracingIfNeeded(false, mVisibleRegionsDirty,
-                                  pacesetterFrameTarget.frameBeginTime(), vsyncId);
+                                  updateFrameTarget.frameBeginTime(), vsyncId);
 
     mLastCommittedVsyncId = vsyncId;
 

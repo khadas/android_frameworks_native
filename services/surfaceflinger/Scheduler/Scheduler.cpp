@@ -1160,6 +1160,18 @@ auto Scheduler::getVsyncScheduleLocked(std::optional<PhysicalDisplayId> idOpt) c
     return displayOpt->get().schedulePtr;
 }
 
+const scheduler::FrameTarget& Scheduler::getFrameTarget(PhysicalDisplayId displayId) {
+    ftl::FakeGuard guard(kMainThreadContext);
+    std::scoped_lock lock(mDisplayLock);
+    FrameTargets targets;
+    for (const auto& [id, display] : mDisplays) {
+        FrameTargeter& targeter = *display.targeterPtr;
+        targets.try_emplace(id, &targeter.target());
+    }
+
+    return *targets.get(displayId)->get();
+}
+
 void Scheduler::kernelIdleTimerCallback(PhysicalDisplayId displayId, TimerState state) {
     SFTRACE_INT("ExpiredKernelIdleTimer", static_cast<int>(state));
 

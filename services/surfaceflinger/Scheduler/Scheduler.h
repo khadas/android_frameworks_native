@@ -295,6 +295,8 @@ public:
         return std::const_pointer_cast<VsyncSchedule>(std::as_const(*this).getVsyncSchedule(idOpt));
     }
 
+    const scheduler::FrameTarget& getFrameTarget(PhysicalDisplayId displayId) EXCLUDES(mDisplayLock);
+
     TimePoint expectedPresentTimeForPacesetter() const EXCLUDES(mDisplayLock) {
         std::scoped_lock lock(mDisplayLock);
         return pacesetterDisplayLocked()

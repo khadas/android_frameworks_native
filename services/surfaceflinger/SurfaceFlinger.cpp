@@ -476,11 +476,23 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory, SkipInitializationTag)
         mWindowInfosListenerInvoker(sp<WindowInfosListenerInvoker>::make()),
         mSkipPowerOnForQuiescent(base::GetBoolProperty("ro.boot.quiescent"s, false)) {
     ALOGI("Using HWComposer service: %s", mHwcServiceName.c_str());
+    auto start = std::chrono::steady_clock::now();
+    while (access("/dev/mali", F_OK) != 0 && access("/dev/mali0", F_OK) != 0) {
+        auto now = std::chrono::steady_clock::now();
+        std::chrono::duration<double> elapsed_seconds = now - start;
+        if (elapsed_seconds.count() > 5.0) {
+            ALOGE("Wait mali node timeout after 5000ms! ");
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    ALOGI("Initialization after wait mali node");
 }
 
 SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipInitialization) {
     SFTRACE_CALL();
     ALOGI("SurfaceFlinger is starting");
+
 
     hasSyncFramework = running_without_sync_framework(true);
 

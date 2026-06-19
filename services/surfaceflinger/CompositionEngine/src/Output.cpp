@@ -1433,7 +1433,7 @@ std::optional<base::unique_fd> Output::composeSurfaces(
     if (mClientCompositionRequestCache) {
         uint64_t bufferId = (mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
                 || ((mLimitUiRefreshRate == 4 && mHaveVideoPresent) || mLimitUiRefreshRate == 5) ? 0 : tex->getBuffer()->getId();
-        if (mClientCompositionRequestCache->exists(bufferId,
+        if (!mAlwaysRecompose && mClientCompositionRequestCache->exists(bufferId,
                                                    clientCompositionDisplay,
                                                    clientCompositionLayers)) {
             SFTRACE_NAME("ClientCompositionCacheHit");

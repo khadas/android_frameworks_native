@@ -3145,6 +3145,7 @@ SurfaceFlinger::RefreshArgsPartition SurfaceFlinger::addOutputsToRefreshArgs(
             const auto layerStack = physicalDisplayLayerStacks.get(id)->get();
             if (isUniqueOutputLayerStack(display->getId(), layerStack)) {
                 mainThreadRefreshArgs.outputs.push_back(display);
+                mainThreadRefreshArgs.alwaysReCompose = mAlwaysReCompose;
                 if (display->getState().usesClientComposition) {
                     anyMainThreadClientComposition = true;
                 }
@@ -3256,7 +3257,6 @@ CompositeResultsPerDisplay SurfaceFlinger::composite(
             : std::nullopt;
     refreshArgs.scheduledFrameTime = scheduledFrameTimeOpt;
     refreshArgs.hasTrustedPresentationListener = mNumTrustedPresentationListeners > 0;
-    refreshArgs.alwaysReCompose = mAlwaysReCompose;
     // Store the present time just before calling to the composition engine so we could notify
     // the scheduler.
     const auto presentTime = systemTime();
@@ -9362,8 +9362,11 @@ std::vector<std::pair<Layer*, LayerFE*>> SurfaceFlinger::addLayerSnapshotsToComp
                 auto& legacyLayer = it->second;
                 sp<LayerFE> layerFE = legacyLayer->getCompositionEngineLayerFE(snapshot->path);
                 snapshot->fps = getLayerFramerate(currentTime, snapshot->sequence);
+                LayerMetadata layerMetadata = snapshot->layerMetadata;
                 layerFE->mSnapshot = std::move(snapshot);
                 refreshArgs.layers.push_back(layerFE);
+                /* if has whiteboard layer, force do ComposeSurfaces */
+                refreshArgs.alwaysReCompose |= layerMetadata.getInt32(1000, 0);
                 layers.emplace_back(legacyLayer.get(), layerFE.get());
             },
             [needsMetadata](const frontend::LayerSnapshot& snapshot) {

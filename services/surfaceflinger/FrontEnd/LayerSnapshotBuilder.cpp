@@ -1020,6 +1020,7 @@ void LayerSnapshotBuilder::updateSnapshot(LayerSnapshot& snapshot, const Args& a
             !snapshot.boxShadowSettings.boxShadows.empty();
 
     snapshot.contentOpaque = snapshot.isContentOpaque();
+    snapshot.renderOpaque = snapshot.contentOpaque;
     snapshot.isOpaque = snapshot.contentOpaque && !snapshot.roundedCorner.hasRoundedCorners() &&
             snapshot.color.a == 1.f;
     snapshot.blendMode = getBlendMode(snapshot, requested);

@@ -114,6 +114,9 @@ struct LayerFECompositionState {
     // True if the layer is completely opaque
     bool isOpaque{true};
 
+    // Just indicating layer's content is opaque
+    bool renderOpaque {true};
+
     // If true, invalidates the entire visible region
     bool contentDirty{false};
 

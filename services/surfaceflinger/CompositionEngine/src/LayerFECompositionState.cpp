@@ -122,6 +122,7 @@ void LayerFECompositionState::dump(std::string& out) const {
 
     out.append("\n      ");
     dumpVal(out, "isOpaque", isOpaque);
+    dumpVal(out, "renderOpaque", renderOpaque);
     dumpVal(out, "hasProtectedContent", hasProtectedContent);
     dumpVal(out, "isColorspaceAgnostic", isColorspaceAgnostic);
     dumpVal(out, "dataspace", toString(dataspace), dataspace);

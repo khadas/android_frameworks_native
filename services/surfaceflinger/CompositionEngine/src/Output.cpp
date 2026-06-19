@@ -1598,13 +1598,19 @@ std::vector<LayerFE::LayerSettings> Output::generateClientCompositionRequests(
 
         const bool clientComposition = layer->requiresClientComposition();
 
+        // Do not consider round corners property, for avoiding the CLIENT
+        // composition request is rejected by HWC for 'hasRoundCorners'
+        bool policyPunchHole = !clientComposition && layerFEState->renderOpaque
+                               && layerFEState->alpha == 1.f;
+
         // We clear the client target for non-client composed layers if
         // requested by the HWC. We skip this if the layer is not an opaque
         // rectangle, as by definition the layer must blend with whatever is
         // underneath. We also skip the first layer as the buffer target is
         // guaranteed to start out cleared.
         const bool clearClientComposition =
-                layerState.clearClientTarget && layerFEState->isOpaque && !firstLayer;
+                layerState.clearClientTarget && (layerFEState->isOpaque || policyPunchHole) &&
+                !firstLayer;
 
         ALOGV("  Composition type: client %d clear %d", clientComposition, clearClientComposition);
 

@@ -5107,7 +5107,7 @@ TransactionHandler::TransactionReadiness SurfaceFlinger::transactionReadyTimelin
 
     using TransactionReadiness = TransactionHandler::TransactionReadiness;
 
-    if (mLimitUiRefreshRate > 0) {
+    if (mTransactionHandler.getUiLimit()) {
         auto ready = TransactionReadiness::Ready;
         flushState.transaction->traverseStates([&](const layer_state_t& s) -> bool {
                 sp<Layer> layer = LayerHandle::getLayer(s.surface);
@@ -8821,7 +8821,8 @@ void SurfaceFlinger::onLayerUpdate() {
 int SurfaceFlinger::isLimitUiRefreshRate(nsecs_t &vsyncPeriod) const {
     vsyncPeriod = mScheduler->getVsyncSchedule()->period().ns();
 
-    return mLimitUiRefreshRate;
+    ftl::FakeGuard guard(kMainThreadContext);
+    return mTransactionHandler.getUiLimit();
 }
 
 status_t SurfaceFlinger::setGlobalShadowSettings(const half4& ambientColor, const half4& spotColor,

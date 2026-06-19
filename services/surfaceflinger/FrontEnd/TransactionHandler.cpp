@@ -197,6 +197,45 @@ TransactionHandler::TransactionReadiness TransactionHandler::applyFilters(
 
 void TransactionHandler::TransactionUiLimitCheck(TransactionFlushState& flushState) {
     SFTRACE_FORMAT("%s pendingTransaction empty:%d", __func__, mPendingTransactionQueues.empty());
+    // only limit UI refreshrate during video present
+    if (mLimitUi == 4) {
+        bool HaveVideoLayer = false;
+        for (auto it = mPendingTransactionQueues.begin(); it != mPendingTransactionQueues.end(); it++) {
+            auto& [applyToken, queue] = *it;
+            std::queue<QueuedTransactionState> tmpQueue = queue;
+
+            while (!tmpQueue.empty()) {
+                auto& transaction = tmpQueue.front();
+                flushState.transaction = &transaction;
+                flushState.transaction->traverseStates([&](const layer_state_t& s) -> bool {
+                    sp<Layer> layer = LayerHandle::getLayer(s.surface);
+                    if (layer) {
+                        auto path = frontend::LayerHierarchy::TraversalPath{static_cast<uint32_t>(layer->getSequence())};
+                        sp<LayerFE> layerFE = layer->getCompositionEngineLayerFE(path);
+                        // check ui refresh rate limitation
+                        if (layer->isVideoLayer() && layerFE && layerFE->mSnapshot && layerFE->mSnapshot->getIsVisible()) {
+                            SFTRACE_FORMAT("%s video layer present", layer->getDebugName());
+                            HaveVideoLayer = true;
+                            return TraverseBuffersReturnValues::STOP_TRAVERSAL;
+                        }
+                    }
+                    return TraverseBuffersReturnValues::CONTINUE_TRAVERSAL;
+                });
+
+                if (HaveVideoLayer) {
+                    break;
+                }
+                tmpQueue.pop();
+            }
+            if (HaveVideoLayer) {
+                break;
+            }
+        }
+        if (!HaveVideoLayer) {
+            return;
+        }
+    }
+
     auto ready = TransactionReadiness::Ready;
     // first loop to check all ui layer transaction status
     // ALL need to be ready, then we can apply them
@@ -255,7 +294,7 @@ void TransactionHandler::TransactionUiLimitCheck(TransactionFlushState& flushSta
 
 int TransactionHandler::flushPendingTransactionQueues(
         std::vector<QueuedTransactionState>& transactions, TransactionFlushState& flushState) {
-    if (mLimitUi)
+    if (mLimitUi > 0)
         TransactionUiLimitCheck(flushState);
 
     int transactionsPendingBarrier = 0;

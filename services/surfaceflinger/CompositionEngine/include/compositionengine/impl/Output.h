@@ -201,6 +201,7 @@ private:
 
     // limit ui refresh rate or not
     int mLimitUiRefreshRate = 0;
+    bool mHaveVideoPresent = false;
 
     bool mPredictCompositionStrategy = false;
     bool mOffloadPresent = false;

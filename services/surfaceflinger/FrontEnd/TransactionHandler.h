@@ -77,7 +77,8 @@ public:
     };
     void onTransactionQueueStalled(uint64_t transactionId, StalledTransactionInfo);
     void removeFromStalledTransactions(uint64_t transactionId);
-    void setUiLimit(bool limit) { mLimitUi = limit; }
+    void setUiLimit(int32_t limit) { mLimitUi = limit; }
+    int32_t getUiLimit() const { return mLimitUi; }
     std::optional<StalledTransactionInfo> getStalledTransactionInfo(pid_t pid);
     void onLayerDestroyed(uint32_t layerId);
     void setTransactionBarrierTtl(std::chrono::nanoseconds ttl) { mTransactionBarrierTtl = ttl; }
@@ -114,7 +115,7 @@ private:
     // entries reaches a threshold (default 5s).
     std::unordered_map<TransactionBarrierToken, nsecs_t, TransactionBarrierTokenHash>
             mSignalledTransactionBarriers;
-    bool mLimitUi = false;
+    int32_t mLimitUi = 0;
 };
 } // namespace surfaceflinger::frontend
 } // namespace android

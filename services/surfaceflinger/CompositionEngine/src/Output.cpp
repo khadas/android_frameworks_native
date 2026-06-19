@@ -386,8 +386,6 @@ void Output::cacheClientCompositionRequests(uint32_t cacheSize) {
     if (cacheSize == 0) {
         mClientCompositionRequestCache.reset();
     } else {
-        if (mLimitUiRefreshRate >= 1)
-            cacheSize = 1;
         mClientCompositionRequestCache = std::make_unique<ClientCompositionRequestCache>(cacheSize);
     }
 };
@@ -590,6 +588,10 @@ void Output::ensureOutputLayerIfVisible(sp<compositionengine::LayerFE>& layerFE,
     // handle hidden surfaces by setting the visible region to empty
     if (CC_UNLIKELY(!layerFEState->isVisible)) {
         return;
+    }
+
+    if (CC_UNLIKELY(layerFE->isVideoLayer())) {
+        mHaveVideoPresent = true;
     }
 
     bool computeAboveCoveredExcludingOverlays = [&]() {
@@ -1320,7 +1322,8 @@ void Output::finishFrame(GpuCompositionResult&& result) {
             updateProtectedContentState();
             // skip dequeuebuffer when limit UI refresh rate
             // do it later in composeSurfaces
-            if (mLimitUiRefreshRate == 0 && !dequeueRenderBuffer(&bufferFence, &buffer)) {
+            if ((mLimitUiRefreshRate == 0 || (mLimitUiRefreshRate == 4 && !mHaveVideoPresent))
+                         && !dequeueRenderBuffer(&bufferFence, &buffer)) {
                 return;
             }
         }
@@ -1423,7 +1426,8 @@ std::optional<base::unique_fd> Output::composeSurfaces(
     // Check if the client composition requests were rendered into the provided graphic buffer. If
     // so, we can reuse the buffer and avoid client composition.
     if (mClientCompositionRequestCache) {
-        uint64_t bufferId = mLimitUiRefreshRate >= 1 ? 0 : tex->getBuffer()->getId();
+        uint64_t bufferId = (mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
+                || (mLimitUiRefreshRate == 4 && mHaveVideoPresent) ? 0 : tex->getBuffer()->getId();
         if (mClientCompositionRequestCache->exists(bufferId,
                                                    clientCompositionDisplay,
                                                    clientCompositionLayers)) {
@@ -1431,7 +1435,8 @@ std::optional<base::unique_fd> Output::composeSurfaces(
             outputCompositionState.reusedClientComposition = true;
             setExpensiveRenderingExpected(false);
 
-            if (mLimitUiRefreshRate >= 1) {
+            if ((mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
+                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent)) {
                 return {};
             }
 
@@ -1442,13 +1447,15 @@ std::optional<base::unique_fd> Output::composeSurfaces(
     }
     // now cache hit miss, need dequeuebuffer
     if (tex == nullptr) {
-        if (mLimitUiRefreshRate >= 1 && !dequeueRenderBuffer(&fd, &tex)) {
+        if (((mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
+                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent)) && !dequeueRenderBuffer(&fd, &tex)) {
             return {};
         }
     }
 
     if (mClientCompositionRequestCache) {
-        uint64_t bufferId = mLimitUiRefreshRate >= 1 ? 0 : tex->getBuffer()->getId();
+        uint64_t bufferId = ((mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
+                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent)) ? 0 : tex->getBuffer()->getId();
         SFTRACE_NAME("ClientCompositionCacheMiss");
         mClientCompositionRequestCache->add(bufferId, clientCompositionDisplay,
                                             clientCompositionLayers);

@@ -1635,6 +1635,7 @@ bool Layer::shouldPresentNow() {
         UI_LIMIT_HALF = 1,
         UI_LIMIT_ONE_THIRD = 2,
         UI_LIMIT_NO_CHECK = 3,
+        UI_LIMIT_HALF_WITH_VIDEO_PRESENT = 4,
     };
     mTransactionReady = true;
     // need limit ui refresh rate when have video layer

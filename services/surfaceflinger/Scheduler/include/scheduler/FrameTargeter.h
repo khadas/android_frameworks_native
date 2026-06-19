@@ -63,7 +63,7 @@ public:
     bool isFramePending() const { return mFramePending; }
     bool wouldBackpressureHwc() const { return mWouldBackpressureHwc; }
     bool didMissFrame() const { return mFrameMissed; }
-    bool didMissHwcFrame() const { return mHwcFrameMissed && !mGpuFrameMissed; }
+    bool didMissHwcFrame() const { return mHwcFrameMissed && !mGpuFrameMissed && !mGpuReuseFrameMissed; }
     FrameTime lastSignaledFrameTime() const { return mLastSignaledFrameTime; }
 
 protected:
@@ -92,6 +92,7 @@ protected:
     TracedOrdinal<bool> mFrameMissed;
     TracedOrdinal<bool> mHwcFrameMissed;
     TracedOrdinal<bool> mGpuFrameMissed;
+    TracedOrdinal<bool> mGpuReuseFrameMissed;
     bool mWouldBackpressureHwc = false;
 
     struct PresentFence {

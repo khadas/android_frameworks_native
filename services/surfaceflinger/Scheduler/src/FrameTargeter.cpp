@@ -27,7 +27,8 @@ FrameTarget::FrameTarget(const std::string& displayLabel)
       : mFramePending("PrevFramePending " + displayLabel, false),
         mFrameMissed("PrevFrameMissed " + displayLabel, false),
         mHwcFrameMissed("PrevHwcFrameMissed " + displayLabel, false),
-        mGpuFrameMissed("PrevGpuFrameMissed " + displayLabel, false) {}
+        mGpuFrameMissed("PrevGpuFrameMissed " + displayLabel, false),
+        mGpuReuseFrameMissed("PrevGpuReuseFrameMissed " + displayLabel, false){}
 
 std::pair<bool /* wouldBackpressure */, FrameTarget::PresentFence>
 FrameTarget::expectedSignaledPresentFence(Period vsyncPeriod, Period minFramePeriod) const {
@@ -176,6 +177,7 @@ void FrameTargeter::beginFrame(const BeginFrameArgs& args, const IVsyncSource& v
 
     mHwcFrameMissed = mFrameMissed && mCompositionCoverage.test(CompositionCoverage::Hwc);
     mGpuFrameMissed = mFrameMissed && mCompositionCoverage.test(CompositionCoverage::Gpu);
+    mGpuReuseFrameMissed = mFrameMissed && mCompositionCoverage.test(CompositionCoverage::GpuReuse);
 
     if (mFrameMissed) mFrameMissedCount++;
     if (mHwcFrameMissed) mHwcFrameMissedCount++;

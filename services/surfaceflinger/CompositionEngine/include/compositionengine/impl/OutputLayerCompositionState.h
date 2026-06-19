@@ -151,8 +151,8 @@ struct OutputLayerCompositionState {
         HwcBufferCache hwcBufferCache;
 
         // The previously-active buffer for this layer.
-        uint64_t activeBufferId;
-        uint32_t activeBufferSlot;
+        uint64_t activeBufferId = 0;
+        uint32_t activeBufferSlot = UINT32_MAX;
 
         // Set to true when overridden info has been sent to HW composer
         bool stateOverridden = false;

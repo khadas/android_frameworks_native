@@ -23,9 +23,11 @@
 #include <math/vec3.h>
 #include <system/window.h>
 
+#include <cutils/properties.h>
 #include "LayerFE.h"
 #include "SurfaceFlinger.h"
 #include "ui/FenceResult.h"
+#include <am_gralloc_ext.h>
 
 namespace android {
 
@@ -75,7 +77,11 @@ void getDrawingTransformMatrix(const std::shared_ptr<renderengine::ExternalTextu
 
 } // namespace
 
-LayerFE::LayerFE(const std::string& name) : mName(name) {}
+LayerFE::LayerFE(const std::string& name) : mName(name) {
+    char value[PROPERTY_VALUE_MAX];
+    property_get("debug.sf.not_capture_video", value, "0");
+    mNotCapVideo = atoi(value);
+}
 
 LayerFE::~LayerFE() {
     // Ensures that no promise is left unfulfilled before the LayerFE is destroyed.
@@ -235,7 +241,7 @@ void LayerFE::prepareBufferStateClientComposition(
         return;
     }
     bool blackOutLayer = (mSnapshot->hasProtectedContent && !targetSettings.isProtected) ||
-                (mSnapshot->isSecure && !targetSettings.isSecure);
+                (mSnapshot->isSecure && !targetSettings.isSecure) || (mNotCapVideo && isVideoLayer());
     const bool bufferCanBeUsedAsHwTexture =
             mSnapshot->externalTexture->getUsage() & GraphicBuffer::USAGE_HW_TEXTURE;
     if (blackOutLayer || !bufferCanBeUsedAsHwTexture) {
@@ -369,6 +375,27 @@ CompositionResult LayerFE::stealCompositionResult() {
     CompositionResult result;
     std::swap(mCompositionResult, result);
     return result;
+}
+
+bool LayerFE::isVideoLayer() const {
+    if (mSnapshot->sidebandStream != nullptr)
+        return true;
+
+    if (getBuffer()) {
+        const native_handle_t* handle = getBuffer()->getNativeBuffer()->handle;
+
+        if (handle != nullptr) {
+            if (am_gralloc_is_uvm_dma_buffer(handle) ||
+                am_gralloc_is_omx_metadata_buffer(handle) ||
+                am_gralloc_is_overlay_buffer(handle) ||
+                (am_gralloc_is_coherent_buffer(handle) &&
+                 am_gralloc_get_format(handle) == HAL_PIXEL_FORMAT_YCrCb_420_SP)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 const char* LayerFE::getDebugName() const {

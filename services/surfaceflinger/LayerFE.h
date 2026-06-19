@@ -69,6 +69,7 @@ public:
     const HwcLayerDebugState &getLastHwcState() const override;
 
     std::unique_ptr<surfaceflinger::frontend::LayerSnapshot> mSnapshot;
+    bool isVideoLayer() const;
 
 private:
     std::optional<compositionengine::LayerFE::LayerSettings> prepareClientCompositionInternal(
@@ -106,6 +107,7 @@ private:
     HwcLayerDebugState mLastHwcState;
     wp<GraphicBuffer> mReleasedBuffer;
     FenceResult mLastClientCompositionAcquireFence = Fence::NO_FENCE;
+    bool mNotCapVideo;
 };
 
 } // namespace android

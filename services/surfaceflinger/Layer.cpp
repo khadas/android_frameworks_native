@@ -1636,6 +1636,7 @@ bool Layer::shouldPresentNow() {
         UI_LIMIT_ONE_THIRD = 2,
         UI_LIMIT_NO_CHECK = 3,
         UI_LIMIT_HALF_WITH_VIDEO_PRESENT = 4,
+        UI_LIMIT_DYNAMIC = 5,
     };
     mTransactionReady = true;
     // need limit ui refresh rate when have video layer
@@ -1645,10 +1646,21 @@ bool Layer::shouldPresentNow() {
 
     if (skipCount <= UI_LIMIT_NONE) {
         limit = false;
-    } else if (skipCount > UI_LIMIT_NONE && skipCount < UI_LIMIT_NO_CHECK) {
+    } else if ((skipCount > UI_LIMIT_NONE && skipCount < UI_LIMIT_NO_CHECK) || skipCount == UI_LIMIT_DYNAMIC) {
         // only limit ui when refresh rate greater than 60 fps
         if (1e9/vsyncPeriod - 1 > 60){
             limit = true;
+        }
+        if (skipCount == UI_LIMIT_DYNAMIC) {
+            // limit ui fps to one-third when vsyncPeriod is 121hz ~ 180hz
+            if ( 1e9/vsyncPeriod > 121 && 1e9/vsyncPeriod < 181) {
+                skipCount = UI_LIMIT_ONE_THIRD;
+             // limit ui fps to one-sixth when vsyncPeriod is 181hz ~ 360hz
+            } else if (1e9/vsyncPeriod > 181 && 1e9/vsyncPeriod < 361) {
+                skipCount = UI_LIMIT_DYNAMIC;
+            } else {
+                skipCount = UI_LIMIT_HALF;
+            }
         }
     } else {
         limit = true;
@@ -1657,7 +1669,7 @@ bool Layer::shouldPresentNow() {
 
     if (limit  && !isVideoLayer()) {
         // alternate frame display
-        if ((systemTime() - mPreLatchTime) < ((skipCount + 0.5) * vsyncPeriod)) {
+        if ((systemTime() - mPreLatchTime) < ((skipCount + 0.65) * vsyncPeriod)) {
             SFTRACE_FORMAT("LimitedUi %s [%" PRId64 "]", getDebugName(), systemTime()-mPreLatchTime);
             return false;
         }

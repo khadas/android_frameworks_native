@@ -1432,7 +1432,7 @@ std::optional<base::unique_fd> Output::composeSurfaces(
     // so, we can reuse the buffer and avoid client composition.
     if (mClientCompositionRequestCache) {
         uint64_t bufferId = (mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
-                || (mLimitUiRefreshRate == 4 && mHaveVideoPresent) ? 0 : tex->getBuffer()->getId();
+                || ((mLimitUiRefreshRate == 4 && mHaveVideoPresent) || mLimitUiRefreshRate == 5) ? 0 : tex->getBuffer()->getId();
         if (mClientCompositionRequestCache->exists(bufferId,
                                                    clientCompositionDisplay,
                                                    clientCompositionLayers)) {
@@ -1441,7 +1441,7 @@ std::optional<base::unique_fd> Output::composeSurfaces(
             setExpensiveRenderingExpected(false);
 
             if ((mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
-                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent)) {
+                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent) || mLimitUiRefreshRate == 5) {
                 return {};
             }
 
@@ -1453,14 +1453,15 @@ std::optional<base::unique_fd> Output::composeSurfaces(
     // now cache hit miss, need dequeuebuffer
     if (tex == nullptr) {
         if (((mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
-                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent)) && !dequeueRenderBuffer(&fd, &tex)) {
+                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent) || mLimitUiRefreshRate == 5)
+                        && !dequeueRenderBuffer(&fd, &tex)) {
             return {};
         }
     }
 
     if (mClientCompositionRequestCache) {
         uint64_t bufferId = ((mLimitUiRefreshRate >= 1 && mLimitUiRefreshRate <= 3)
-                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent)) ? 0 : tex->getBuffer()->getId();
+                    || (mLimitUiRefreshRate == 4 && mHaveVideoPresent) || mLimitUiRefreshRate == 5) ? 0 : tex->getBuffer()->getId();
         SFTRACE_NAME("ClientCompositionCacheMiss");
         mClientCompositionRequestCache->add(bufferId, clientCompositionDisplay,
                                             clientCompositionLayers);

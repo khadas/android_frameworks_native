@@ -39,6 +39,8 @@ int64_t max_frame_buffer_acquired_buffers(int64_t defaultValue);
 
 int32_t max_graphics_width(int32_t defaultValue);
 int32_t max_graphics_height(int32_t defaultValue);
+int32_t max_external_display_graphics_width(int32_t defaultValue);
+int32_t max_external_display_graphics_height(int32_t defaultValue);
 
 bool has_wide_color_display(bool defaultValue);
 

@@ -422,6 +422,8 @@ int64_t SurfaceFlinger::minAcquiredBuffers = 1;
 std::optional<int64_t> SurfaceFlinger::maxAcquiredBuffersOpt;
 uint32_t SurfaceFlinger::maxGraphicsWidth;
 uint32_t SurfaceFlinger::maxGraphicsHeight;
+uint32_t SurfaceFlinger::maxExternalDisplayGraphicsWidth;
+uint32_t SurfaceFlinger::maxExternalDisplayGraphicsHeight;
 bool SurfaceFlinger::useContextPriority;
 Dataspace SurfaceFlinger::defaultCompositionDataspace = Dataspace::V0_SRGB;
 ui::PixelFormat SurfaceFlinger::defaultCompositionPixelFormat = ui::PixelFormat::RGBA_8888;
@@ -493,6 +495,8 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipI
 
     maxGraphicsWidth = std::max(max_graphics_width(0), 0);
     maxGraphicsHeight = std::max(max_graphics_height(0), 0);
+    maxExternalDisplayGraphicsWidth = std::max(max_external_display_graphics_width(0), 0);
+    maxExternalDisplayGraphicsHeight = std::max(max_external_display_graphics_height(0), 0);
 
     mSupportsWideColor = has_wide_color_display(false);
     mDefaultCompositionDataspace =
@@ -4340,10 +4344,19 @@ void SurfaceFlinger::processDisplayAdded(const wp<IBinder>& displayToken,
                  "adding a supported display, but rendering "
                  "surface is provided (%p), ignoring it",
                  state.surface.get());
+        const auto physicalIdOpt =
+                compositionDisplay->getDisplayIdVariant().and_then(asPhysicalDisplayId);
+        bool isPrimary = *physicalIdOpt == getPrimaryDisplayIdLocked();
+        ui::Size maxGraphicsSize;
+        if (isPrimary) {
+            maxGraphicsSize.set(maxGraphicsWidth, maxGraphicsHeight);
+        } else {
+            maxGraphicsSize.set(maxExternalDisplayGraphicsWidth, maxExternalDisplayGraphicsHeight);
+        }
         const auto frameBufferSurface =
                 sp<FramebufferSurface>::make(getHwComposer(), state.physical->id,
                                              state.physical->activeMode->getResolution(),
-                                             ui::Size(maxGraphicsWidth, maxGraphicsHeight));
+                                             maxGraphicsSize);
         displaySurface = frameBufferSurface;
         compositionSurface = frameBufferSurface->getSurface();
     }

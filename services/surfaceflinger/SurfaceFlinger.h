@@ -251,6 +251,8 @@ public:
     // GPU fallback composition. For example, 8k devices with 4k GPUs, or 4k devices with 2k GPUs.
     static uint32_t maxGraphicsWidth;
     static uint32_t maxGraphicsHeight;
+    static uint32_t maxExternalDisplayGraphicsWidth;
+    static uint32_t maxExternalDisplayGraphicsHeight;
 
     static bool useContextPriority;
 

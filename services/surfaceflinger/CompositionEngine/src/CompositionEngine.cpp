@@ -230,7 +230,7 @@ void CompositionEngine::postComposition(CompositionRefreshArgs& args) {
 }
 
 FeatureFlags CompositionEngine::getFeatureFlags() const {
-    return {};
+    return compositionengine::Feature::kSnapshotLayerMetadata;
 }
 
 void CompositionEngine::dump(std::string&) const {

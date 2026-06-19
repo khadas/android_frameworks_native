@@ -37,6 +37,10 @@ cc_test {
     ],
     header_libs: [
         "libsurfaceflinger_mocks_headers",
+        "libimapper_stablec",
+    ],
+    shared_libs: [
+         "libvndksupport",
     ],
     data: ["testdata/*"],
 }

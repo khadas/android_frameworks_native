@@ -177,6 +177,13 @@
 #include <aidl/android/hardware/graphics/composer3/OutputType.h>
 #include <aidl/android/hardware/graphics/composer3/RenderIntent.h>
 
+#include "gralloctypes/Gralloc4.h"
+#include <dlfcn.h>
+#include <vndksupport/linker.h>
+#include <am_gralloc_ext.h>
+
+typedef AIMapper_Error (*AIMapper_loadIMapperFn)(AIMapper *_Nullable *_Nonnull outImplementation);
+
 #undef NO_THREAD_SAFETY_ANALYSIS
 #define NO_THREAD_SAFETY_ANALYSIS \
     _Pragma("GCC error \"Prefer <ftl/fake_guard.h> or MutexUtils.h helpers.\"")
@@ -216,6 +223,13 @@ using scheduler::VsyncModulator;
 using ui::Dataspace;
 using ui::DisplayPrimaries;
 using ui::RenderIntent;
+
+using namespace ::android::hardware::graphics::mapper;
+
+using android::hardware::graphics::mapper::V4_0::IMapper;
+using android::hardware::graphics::mapper::V4_0::Error;
+using android::hardware::Return;
+using Error4 = ::android::hardware::graphics::mapper::V4_0::Error;
 
 namespace hal = android::hardware::graphics::composer::hal;
 
@@ -979,6 +993,24 @@ void SurfaceFlinger::init() FTL_FAKE_GUARD(kMainThreadContext) {
     addTransactionReadyFilters();
     mTransactionHandler.setTransactionBarrierTtl(std::chrono::seconds(5));
     Mutex::Autolock lock(mStateLock);
+
+    //private Metadata
+    std::string lib_name = "mapper.arm.so";
+    void *so = android_load_sphal_library(lib_name.c_str(), RTLD_LOCAL | RTLD_NOW);
+        if (!so) {
+            ALOGE("Failed to load %s", lib_name.c_str());
+        } else {
+            auto loadIMapper = (AIMapper_loadIMapperFn)dlsym(so, "AIMapper_loadIMapper");
+            AIMapper_Error error = loadIMapper(&mMapper);
+            if (error != AIMAPPER_ERROR_NONE) {
+                ALOGE("AIMapper_loadIMapper failed %d", error);
+            }
+            if (mMapper == nullptr) {
+                ALOGI("SF get 5.0 mapper failed");
+            } else {
+                ALOGI("SF get 5.0 mapper success");
+            }
+        }
 
     // Get a RenderEngine for the given display / config (can't fail)
     // TODO(b/77156734): We need to stop casting and use HAL types when possible.
@@ -2845,6 +2877,20 @@ bool SurfaceFlinger::updateLayerSnapshots(VsyncId vsyncId, nsecs_t frameTimeNs,
         }
         it->second->latchBufferImpl(unused, latchTime, expectedPresentTimeNs, bgColorOnly);
         newDataLatched = true;
+
+        // private metadata
+        frontend::LayerSnapshot* tmpSnapshot = mLayerSnapshotBuilder.getSnapshot(it->second->sequence);
+        if (mMapper && tmpSnapshot && it->second->hasBuffer()) {
+                LayerMetadata layerMetadata = tmpSnapshot->layerMetadata;
+                if (layerMetadata.getInt32(1000, 0)) {
+                    FatVector<uint8_t, 128> buffer;
+                    int32_t size = mMapper->v5.getMetadata(const_cast<native_handle_t *>(it->second->mBufferInfo.mBuffer->getBuffer()->handle), MetadataType_CUSTOM_BUFFER, nullptr, 0);
+                    buffer.resize(size);
+                    int32_t value = layerMetadata.getInt32(1000, 0);
+                    memcpy(buffer.data(), &value, size);
+                    mMapper->v5.setMetadata(const_cast<native_handle_t *>(it->second->mBufferInfo.mBuffer->getBuffer()->handle), MetadataType_CUSTOM_BUFFER, buffer.data(), size);
+                }
+        }
 
         frontend::LayerSnapshot* snapshot = mLayerSnapshotBuilder.getSnapshot(it->second->sequence);
         gui::GameMode gameMode = (snapshot) ? snapshot->gameMode : gui::GameMode::Unsupported;

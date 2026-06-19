@@ -47,6 +47,15 @@ using APixelFormat = aidl::android::hardware::graphics::common::PixelFormat;
 
 namespace android {
 
+enum {
+    /* buffer will be used as an OpenGL ES render target */
+    USAGE_HW_RENDER             = 0x00000200U,
+    /* buffer will be used by the HWComposer HAL module */
+    USAGE_HW_COMPOSER           = 0x00000800U,
+    /* buffer will be used with the framebuffer device */
+    USAGE_HW_FB                 = 0x00001000U,
+};
+
 static const auto kIAllocatorServiceName = IAllocator::descriptor + std::string("/default");
 static const auto kIAllocatorMinimumVersion = 2;
 constexpr const char* kStandardMetadataName =
@@ -234,6 +243,11 @@ status_t Gralloc5Allocator::allocate(std::string requestorName, uint32_t width, 
                                      android::PixelFormat format, uint32_t layerCount,
                                      uint64_t usage, uint32_t* outStride,
                                      buffer_handle_t* outBufferHandles, bool importBuffers) const {
+    if (strstr(requestorName.c_str() ,"4KEPOS") && !strstr(requestorName.c_str() ,"SurfaceView")) {
+        usage = usage | USAGE_HW_FB | USAGE_HW_RENDER | USAGE_HW_COMPOSER;
+        ALOGD("%s Layer %s usage: %" PRIu64 " ",__func__,requestorName.c_str(),usage);
+    }
+
     auto result = allocate(GraphicBufferAllocator::AllocationRequest{
             .importBuffer = importBuffers,
             .width = width,

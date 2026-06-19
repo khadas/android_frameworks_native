@@ -38,11 +38,13 @@ cc_binary {
     ],
     shared_libs: [
         "//hardware/amlogic:libamgralloc_ext",
+        "libvndksupport",
     ],
     static_libs: [
         "libgtest",
     ],
     header_libs: [
         "libsurfaceflinger_mocks_headers",
+        "libimapper_stablec",
     ],
 }

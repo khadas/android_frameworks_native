@@ -120,6 +120,7 @@
 #include <aidl/android/hardware/graphics/common/DisplayHotplugEvent.h>
 #include <aidl/android/hardware/graphics/composer3/RefreshRateChangedDebugData.h>
 #include "Client.h"
+#include <android/hardware/graphics/mapper/IMapper.h>
 
 using namespace android::surfaceflinger;
 
@@ -271,6 +272,8 @@ public:
     static constexpr SkipInitializationTag SkipInitialization;
 
     static LatchUnsignaledConfig enableLatchUnsignaledConfig;
+
+    AIMapper *mMapper = nullptr;
 
     // must be called before clients can connect
     void init() ANDROID_API;

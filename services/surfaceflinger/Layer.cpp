@@ -579,8 +579,13 @@ void Layer::miniDump(std::string& result, const frontend::LayerSnapshot& snapsho
 
     StringAppendF(&result, " %s\n", snapshot.debugName.c_str());
     StringAppendF(&result, "  %10zu | ", snapshot.globalZ);
-    StringAppendF(&result, "  %10d | ",
+    if (snapshot.layerMetadata.getInt32(1000, 0)) {
+        StringAppendF(&result, "  %10d private(%d) | ",
+                  snapshot.layerMetadata.getInt32(gui::METADATA_WINDOW_TYPE, 0), snapshot.layerMetadata.getInt32(1000, 0));
+    } else {
+        StringAppendF(&result, "  %10d | ",
                   snapshot.layerMetadata.getInt32(gui::METADATA_WINDOW_TYPE, 0));
+    }
     StringAppendF(&result, "%10s | ", toString(getCompositionType(outputLayer)).c_str());
     const auto& outputLayerState = outputLayer->getState();
     StringAppendF(&result, "%10s | ", toString(outputLayerState.bufferTransform).c_str());

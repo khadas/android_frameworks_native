@@ -91,6 +91,9 @@ cc_defaults {
         "libui",
         "libutils",
         "//hardware/amlogic:libamgralloc_ext",
+        "libgralloctypes",
+        "android.hardware.graphics.mapper@4.0",
+        "libvndksupport",
     ],
     static_libs: [
         "iinputflinger_aidl_lib_static",
@@ -112,6 +115,8 @@ cc_defaults {
         "android.hardware.graphics.composer@2.2-command-buffer",
         "android.hardware.graphics.composer@2.3-command-buffer",
         "android.hardware.graphics.composer@2.4-command-buffer",
+        "libimapper_stablec",
+        "libimapper_providerutils",
     ],
     export_static_lib_headers: [
         "libcompositionengine",

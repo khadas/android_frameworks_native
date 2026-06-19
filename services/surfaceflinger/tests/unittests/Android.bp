@@ -84,15 +84,19 @@ cc_test {
         "surfaceflinger_defaults",
     ],
     test_suites: ["device-tests"],
-    header_libs: ["surfaceflinger_tests_common_headers"],
     srcs: [
         "*.cpp",
         ":libsurfaceflinger_backend_mock_sources",
         ":libsurfaceflinger_mock_sources",
         ":libsurfaceflinger_sources",
     ],
+    header_libs: [
+        "surfaceflinger_tests_common_headers",
+        "libimapper_stablec",
+    ],
     static_libs: [
         "libflagtest",
+        "libvndksupport",
     ],
 }
 

@@ -36,6 +36,9 @@ cc_binary {
         ":libsurfaceflinger_mock_sources",
         "main.cpp",
     ],
+    shared_libs: [
+        "//hardware/amlogic:libamgralloc_ext",
+    ],
     static_libs: [
         "libgtest",
     ],

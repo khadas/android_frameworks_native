@@ -57,6 +57,7 @@
 #include <utils/Log.h>
 #include <utils/NativeHandle.h>
 #include <utils/StopWatch.h>
+#include <am_gralloc_ext.h>
 
 #include <algorithm>
 #include <optional>
@@ -1481,6 +1482,7 @@ bool Layer::latchBufferImpl(bool& recomputeVisibleRegions, nsecs_t latchTime,
     bool refreshRequired = latchSidebandStream(recomputeVisibleRegions);
 
     if (refreshRequired) {
+        mPreLatchTime = latchTime;
         return refreshRequired;
     }
 
@@ -1491,6 +1493,7 @@ bool Layer::latchBufferImpl(bool& recomputeVisibleRegions, nsecs_t latchTime,
         mFlinger->onLayerUpdate();
         return false;
     }
+    mPreLatchTime = latchTime;
     updateTexImage(latchTime, expectedPresentTime, bgColorOnly);
 
     // Capture the old state of the layer for comparisons later
@@ -1603,6 +1606,68 @@ void Layer::setBufferReleaseChannel(
 
 void Layer::updateFrameTimelinePastTimestamps(scheduler::SurfaceFrame::LastFrameTimestamps time) {
     mFrameTimelinePastTimestamps = time;
+}
+
+bool Layer::isVideoLayer() const {
+    if (mSidebandStream != nullptr)
+        return true;
+
+    if (getBuffer()) {
+        const native_handle_t* handle = getBuffer()->getNativeBuffer()->handle;
+
+        if (handle != nullptr) {
+            if (am_gralloc_is_uvm_dma_buffer(handle) ||
+                am_gralloc_is_omx_metadata_buffer(handle) ||
+                am_gralloc_is_overlay_buffer(handle) ||
+                (am_gralloc_is_coherent_buffer(handle) &&
+                 am_gralloc_get_format(handle) == HAL_PIXEL_FORMAT_YCrCb_420_SP)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+bool Layer::shouldPresentNow() {
+    enum {
+        UI_LIMIT_NONE = 0,
+        UI_LIMIT_HALF = 1,
+        UI_LIMIT_ONE_THIRD = 2,
+        UI_LIMIT_NO_CHECK = 3,
+    };
+    mTransactionReady = true;
+    // need limit ui refresh rate when have video layer
+    nsecs_t vsyncPeriod = 0;
+    bool limit = false;
+    int skipCount = mFlinger->isLimitUiRefreshRate(vsyncPeriod);
+
+    if (skipCount <= UI_LIMIT_NONE) {
+        limit = false;
+    } else if (skipCount > UI_LIMIT_NONE && skipCount < UI_LIMIT_NO_CHECK) {
+        // only limit ui when refresh rate greater than 60 fps
+        if (1e9/vsyncPeriod - 1 > 60){
+            limit = true;
+        }
+    } else {
+        limit = true;
+        skipCount = 1;
+    }
+
+    if (limit  && !isVideoLayer()) {
+        // alternate frame display
+        if ((systemTime() - mPreLatchTime) < ((skipCount + 0.5) * vsyncPeriod)) {
+            SFTRACE_FORMAT("LimitedUi %s [%" PRId64 "]", getDebugName(), systemTime()-mPreLatchTime);
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void Layer::setTransactionReadyStatus(bool ready) {
+    mTransactionReady = ready;
+    SFTRACE_FORMAT("%s %s :%d", getDebugName(), __func__, ready);
 }
 
 void Layer::setIsSmallDirty(frontend::LayerSnapshot* snapshot) {

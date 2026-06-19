@@ -546,6 +546,10 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipI
     property_get("debug.sf.dim_in_gamma_in_enhanced_screenshots", value, 0);
     mDimInGammaSpaceForEnhancedScreenshots = atoi(value);
 
+    property_get("debug.sf.limit.ui.refresh_rate", value, "0");
+    mLimitUiRefreshRate = atoi(value);
+    mTransactionHandler.setUiLimit(mLimitUiRefreshRate);
+
     mIgnoreHwcPhysicalDisplayOrientation =
             base::GetBoolProperty("debug.sf.ignore_hwc_physical_display_orientation"s, false);
 
@@ -5103,6 +5107,23 @@ TransactionHandler::TransactionReadiness SurfaceFlinger::transactionReadyTimelin
 
     using TransactionReadiness = TransactionHandler::TransactionReadiness;
 
+    if (mLimitUiRefreshRate > 0) {
+        auto ready = TransactionReadiness::Ready;
+        flushState.transaction->traverseStates([&](const layer_state_t& s) -> bool {
+                sp<Layer> layer = LayerHandle::getLayer(s.surface);
+                // check ui refresh rate limitation
+                if (layer && layer->getTransactionReadyStatus() == false) {
+                    SFTRACE_FORMAT("PresentNow false %s", layer->getDebugName());
+                    ready = TransactionReadiness::NotReady;
+                    return TraverseBuffersReturnValues::STOP_TRAVERSAL;
+                }
+                return TraverseBuffersReturnValues::CONTINUE_TRAVERSAL;
+        });
+        if (ready != TransactionReadiness::Ready) {
+            return ready;
+        }
+    }
+
     // Do not present if the desiredPresentTime has not passed unless it is more than
     // one second in the future. We ignore timestamps more than 1 second in the future
     // for stability reasons.
@@ -6458,6 +6479,12 @@ void SurfaceFlinger::dumpScheduler(std::string& result) const {
     // TODO(b/241285876): Move to DisplayModeController.
     dumper.dump("debugDisplayModeSetByBackdoor"sv, mDebugDisplayModeSetByBackdoor);
     dumper.eol();
+    nsecs_t vsyncPeriod;
+    bool limit = isLimitUiRefreshRate(vsyncPeriod);
+    StringAppendF(&result,
+                  "         mLimit: %d Limit period: %9" PRId64 " ns\n\n",
+                  limit, vsyncPeriod);
+
 }
 
 void SurfaceFlinger::dumpEvents(std::string& result) const {
@@ -8789,6 +8816,12 @@ void SurfaceFlinger::onLayerDestroyed(Layer* layer) {
 
 void SurfaceFlinger::onLayerUpdate() {
     scheduleCommit(FrameHint::kActive);
+}
+
+int SurfaceFlinger::isLimitUiRefreshRate(nsecs_t &vsyncPeriod) const {
+    vsyncPeriod = mScheduler->getVsyncSchedule()->period().ns();
+
+    return mLimitUiRefreshRate;
 }
 
 status_t SurfaceFlinger::setGlobalShadowSettings(const half4& ambientColor, const half4& spotColor,

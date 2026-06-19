@@ -384,6 +384,11 @@ public:
     }
     void setCornerRadii(std::optional<gui::CornerRadii> cornerRadii) { mCornerRadii = cornerRadii; }
 
+    bool isVideoLayer() const;
+    bool shouldPresentNow();
+    void setTransactionReadyStatus(bool ready);
+    bool getTransactionReadyStatus() { return mTransactionReady; }
+
     void commitTransaction();
     // Keeps track of the previously presented layer stacks. This is used to get
     // the release fences from the correct displays when we release the last buffer
@@ -474,6 +479,9 @@ protected:
 
     sp<Fence> mLastClientCompositionFence;
     bool mClearClientCompositionFenceOnLayerDisplayed = false;
+    nsecs_t mPreLatchTime = 0;
+    bool mTransactionReady = true;
+
 private:
     // Range of uids allocated for a user.
     // This value is taken from android.os.UserHandle#PER_USER_RANGE.

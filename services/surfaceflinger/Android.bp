@@ -90,6 +90,7 @@ cc_defaults {
         "libsync",
         "libui",
         "libutils",
+        "//hardware/amlogic:libamgralloc_ext",
     ],
     static_libs: [
         "iinputflinger_aidl_lib_static",

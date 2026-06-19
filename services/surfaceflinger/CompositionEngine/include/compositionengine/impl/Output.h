@@ -199,6 +199,9 @@ private:
     std::unique_ptr<planner::Planner> mPlanner;
     std::unique_ptr<HwcAsyncWorker> mHwComposerAsyncWorker;
 
+    // limit ui refresh rate or not
+    int mLimitUiRefreshRate = 0;
+
     bool mPredictCompositionStrategy = false;
     bool mOffloadPresent = false;
 

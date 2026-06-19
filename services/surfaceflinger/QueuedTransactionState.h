@@ -52,6 +52,7 @@ public:
 struct QueuedTransactionState {
     QueuedTransactionState() = default;
     QueuedTransactionState(QueuedTransactionState&&) = default;
+    QueuedTransactionState(const QueuedTransactionState&) = default;
 
     QueuedTransactionState(const FrameTimelineInfo& frameTimelineInfo,
                            std::vector<ResolvedComposerState> composerStates,
@@ -110,6 +111,17 @@ struct QueuedTransactionState {
         }
     }
 
+    template <typename Visitor>
+    void traverseStates(Visitor&& visitor) {
+        for (auto state = states.begin(); state != states.end();) {
+            int result = visitor(state->state);
+            if (result == STOP_TRAVERSAL)
+                return;
+
+            state++;
+        }
+    }
+
     // TODO: b/430651973 - Remove FrameHint. Instead, reset the idle timer (of the relevant physical
     // display) on the main thread if commit leads to composite. Then, RefreshRateOverlay should be
     // able to setFrameRate once, rather than for each transaction.
@@ -156,8 +168,6 @@ struct QueuedTransactionState {
 
 private:
     friend class TransactionTracingTest_addTransactions_Test;
-    // Only accessed in tests.
-    QueuedTransactionState(const QueuedTransactionState&) = default;
 };
 
 } // namespace android

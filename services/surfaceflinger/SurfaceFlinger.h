@@ -298,6 +298,7 @@ public:
     void onLayerFirstRef(Layer*);
     void onLayerDestroyed(Layer*);
     void onLayerUpdate();
+    int isLimitUiRefreshRate(nsecs_t &vsyncPeriod) const;
 
     // Called when all clients have released all their references to
     // this layer. The layer may still be kept alive by its parents but
@@ -719,6 +720,8 @@ private:
     bool mRefreshRateOverlayShowInMiddle = false;
     // Show hdr sdr ratio overlay
     bool mHdrSdrRatioOverlay = false;
+    // need limit UI refresh rate when have video layer
+    int mLimitUiRefreshRate = 0;
 
     void setDesiredMode(display::DisplayModeRequest) REQUIRES(mStateLock);
 

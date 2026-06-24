@@ -23,6 +23,8 @@
 #include <gui/ConsumerBase.h>
 #include <gui/IGraphicBufferProducer.h>
 #include <ui/DisplayId.h>
+#include <android/hardware/graphics/mapper/IMapper.h>
+#include <am_gralloc_ext.h>
 
 namespace android {
 
@@ -85,8 +87,13 @@ public:
     // Virtual display surface needs to prepare the frame based on composition type. Skip
     // any client composition prediction.
     virtual bool supportsCompositionStrategyPrediction() const override { return false; };
+    void blackOutputBuffer(bool blackOutput);
 
     void onFirstRef() override;
+
+    static void setAIMapper(AIMapper *mapper);
+
+    static AIMapper *mMapper;
 
 private:
     LegacyVirtualDisplaySurface(HWComposer&, VirtualDisplayIdVariant,
@@ -270,6 +277,8 @@ private:
     bool mMustRecompose = false;
 
     bool mForceHwcCopy;
+
+    bool mBlackOutputBuffer;
 };
 
 } // namespace android

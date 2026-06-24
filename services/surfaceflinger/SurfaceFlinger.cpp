@@ -2898,6 +2898,8 @@ bool SurfaceFlinger::updateLayerSnapshots(VsyncId vsyncId, nsecs_t frameTimeNs,
     }
 
     updateLayerHistory(latchTime);
+
+    bool needBlackVirtualDisplay = false;
     mLayerSnapshotBuilder.forEachSnapshot([&](const frontend::LayerSnapshot& snapshot) {
         // update output's dirty region if a snapshot is visible and its
         // content is dirty or if a snapshot recently became invisible
@@ -2907,7 +2909,30 @@ bool SurfaceFlinger::updateLayerSnapshots(VsyncId vsyncId, nsecs_t frameTimeNs,
             visibleReg.set(snapshot.transformedBoundsWithoutTransparentRegion);
             invalidateLayerStack(snapshot.outputFilter, visibleReg);
         }
+
+        /* pass metadata when:
+         * 1.secure layers on primary display;
+         * 2.virtual display is none secure;
+         */
+        if (snapshot.isSecure && snapshot.isVisible && snapshot.hasBufferOrSidebandStream()) {
+            const auto& primaryDisplay = FTL_FAKE_GUARD(mStateLock, getDisplayDeviceLocked(getPrimaryDisplayIdLocked()));
+            if (primaryDisplay->getCompositionDisplay()
+                    && primaryDisplay->getCompositionDisplay()->includesLayer(snapshot.outputFilter)) {
+                needBlackVirtualDisplay = true;
+            }
+        }
     });
+
+    LegacyVirtualDisplaySurface::setAIMapper(mMapper);
+    for (auto& [displayToken, surface] : mVirtualDisplaySurfaces) {
+        const auto& display = getDisplayDeviceLocked(displayToken);
+        if (display->isVirtual() && !display->isSecure()) {
+            auto vds = sp<LegacyVirtualDisplaySurface>::cast(surface);
+            if (vds != nullptr) {
+                vds->blackOutputBuffer(needBlackVirtualDisplay);
+            }
+        }
+    }
 
     for (auto& destroyedLayer : mLayerLifecycleManager.getDestroyedLayers()) {
         mLegacyLayers.erase(destroyedLayer->id);
@@ -4471,6 +4496,9 @@ void SurfaceFlinger::processDisplayAdded(const wp<IBinder>& displayToken,
     }
 
     mDisplays.try_emplace(displayToken, std::move(display));
+    if (state.isVirtual()) {
+        mVirtualDisplaySurfaces.try_emplace(displayToken, displaySurface);
+    }
 
     // For an external display, loadDisplayModes already attempted to select the same mode
     // as DM, but SF still needs to be updated to match.
@@ -4495,6 +4523,11 @@ void SurfaceFlinger::processDisplayAdded(const wp<IBinder>& displayToken,
 
 void SurfaceFlinger::processDisplayRemoved(const wp<IBinder>& displayToken) {
     auto display = getDisplayDeviceLocked(displayToken);
+    if (display && display->isVirtual()) {
+        if (displayToken != nullptr) {
+            mVirtualDisplaySurfaces.erase(displayToken);
+        }
+    }
     if (display) {
         display->disconnect();
 
@@ -4548,6 +4581,13 @@ void SurfaceFlinger::processDisplayChanged(const wp<IBinder>& displayToken,
 
             if (display->isRefreshable()) {
                 decRefreshableDisplays();
+            }
+        }
+
+        auto display = getDisplayDeviceLocked(displayToken);
+        if (display && display->isVirtual()) {
+            if (displayToken != nullptr) {
+                mVirtualDisplaySurfaces.erase(displayToken);
             }
         }
 

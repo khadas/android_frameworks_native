@@ -45,6 +45,14 @@
 
 namespace android {
 
+AIMapper *LegacyVirtualDisplaySurface::mMapper = nullptr;
+
+void LegacyVirtualDisplaySurface::setAIMapper(AIMapper *mapper) {
+    if (!mMapper && mapper) {
+        mMapper = mapper;
+    }
+}
+
 LegacyVirtualDisplaySurface::LegacyVirtualDisplaySurface(HWComposer& hwc,
                                                          VirtualDisplayIdVariant virtualIdVariant,
                                                          const sp<IGraphicBufferProducer>& sink,
@@ -68,7 +76,8 @@ LegacyVirtualDisplaySurface::LegacyVirtualDisplaySurface(HWComposer& hwc,
         mOutputFence(Fence::NO_FENCE),
         mFbProducerSlot(BufferQueue::INVALID_BUFFER_SLOT),
         mOutputProducerSlot(BufferQueue::INVALID_BUFFER_SLOT),
-        mForceHwcCopy(SurfaceFlinger::useHwcForRgbToYuv) {
+        mForceHwcCopy(SurfaceFlinger::useHwcForRgbToYuv),
+        mBlackOutputBuffer(false) {
     mSource[SOURCE_SINK] = sink;
     mSource[SOURCE_SCRATCH] = mSurface->getIGraphicBufferProducer();
 
@@ -236,6 +245,15 @@ status_t LegacyVirtualDisplaySurface::advanceFrame(float hdrSdrRatio) {
     sp<GraphicBuffer> const& outBuffer = mProducerBuffers[mOutputProducerSlot];
     VDS_LOGV("%s: fb=%d(%p) out=%d(%p)", __func__, mFbProducerSlot, fbBuffer.get(),
              mOutputProducerSlot, outBuffer.get());
+
+    if (mMapper && outBuffer != nullptr) {
+        FatVector<uint8_t, 128> buffer;
+        int32_t size = mMapper->v5.getMetadata(outBuffer->handle, MetadataType_CUSTOM_BUFFER, nullptr, 0);
+        buffer.resize(size);
+        int32_t value = mBlackOutputBuffer ? (1 << 2) : 0;
+        memcpy(buffer.data(), &value, size);
+        mMapper->v5.setMetadata(outBuffer->handle, MetadataType_CUSTOM_BUFFER, buffer.data(), size);
+    }
 
     // At this point we know the output buffer acquire fence, so update HWC state with it.
     mHwc.setOutputBuffer(*halVirtualDisplayId, mOutputFence, outBuffer);
@@ -648,6 +666,15 @@ status_t LegacyVirtualDisplaySurface::refreshOutputBuffer() {
     if (result < 0) return result;
     mOutputProducerSlot = mapSource2ProducerSlot(SOURCE_SINK, sslot);
 
+    if (mMapper && mProducerBuffers[mOutputProducerSlot] != nullptr) {
+        FatVector<uint8_t, 128> buffer;
+        int32_t size = mMapper->v5.getMetadata(mProducerBuffers[mOutputProducerSlot]->handle, MetadataType_CUSTOM_BUFFER, nullptr, 0);
+        buffer.resize(size);
+        int32_t value = mBlackOutputBuffer ? (1 << 2) : 0;
+        memcpy(buffer.data(), &value, size);
+        mMapper->v5.setMetadata(mProducerBuffers[mOutputProducerSlot]->handle, MetadataType_CUSTOM_BUFFER, buffer.data(), size);
+    }
+
     // On GPU-only frames, we don't have the right output buffer acquire fence
     // until after GPU calls queueBuffer(). So here we just set the buffer
     // (for use in HWC prepare) but not the fence; we'll call this again with
@@ -685,6 +712,9 @@ std::string LegacyVirtualDisplaySurface::toString(CompositionType type) {
     return type == CompositionType::Unknown ? "Unknown"s : ftl::Flags(type).string();
 }
 
+void LegacyVirtualDisplaySurface::blackOutputBuffer(bool blackOutput) {
+    mBlackOutputBuffer = blackOutput;
+}
 } // namespace android
 
 // TODO(b/129481165): remove the #pragma below and fix conversion issues

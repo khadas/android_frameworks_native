@@ -1498,6 +1498,7 @@ private:
     //
     // May be read from any thread, but must only be written from the main thread.
     ui::DisplayMap<wp<IBinder>, const sp<DisplayDevice>> mDisplays GUARDED_BY(mStateLock);
+    ui::DisplayMap<wp<IBinder>, sp<compositionengine::DisplaySurface>> mVirtualDisplaySurfaces;
 
     display::PhysicalDisplays mPhysicalDisplays GUARDED_BY(mStateLock);
 

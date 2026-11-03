@@ -659,23 +659,6 @@ sp<IBinder> SurfaceFlinger::createVirtualDisplay(
     // display. Secure displays can show secure content so we add an additional restriction on it.
     const uid_t uid = IPCThreadState::self()->getCallingUid();
 
-    {
-        char displaysConfigs[PROPERTY_VALUE_MAX];
-        property_get("debug.sf.display_white_lists", displaysConfigs, "");
-        char *token;
-        bool inWhiteList = false;
-        token = strtok(displaysConfigs, ":");
-        while (token != NULL) {
-            if (displayName.find(token) != std::string::npos) {
-                inWhiteList = true;
-                break;
-            }
-            token = strtok(NULL, ":");
-        }
-        SFTRACE_FORMAT("enableHalVirtualDisplays: %s", displayName.c_str());
-        enableHalVirtualDisplays(inWhiteList);
-    }
-
     if (isSecure && uid != AID_ROOT && uid != AID_GRAPHICS && uid != AID_SYSTEM) {
         ALOGE("Only privileged processes can create a secure display");
         return nullptr;
@@ -752,8 +735,8 @@ void SurfaceFlinger::enableHalVirtualDisplays(bool enable) {
 
 std::optional<VirtualDisplayIdVariant> SurfaceFlinger::acquireVirtualDisplay(
         ui::Size resolution, ui::PixelFormat format, const std::string& uniqueId,
-        compositionengine::DisplayCreationArgsBuilder& builder) {
-    if (auto& generator = mVirtualDisplayIdGenerators.hal) {
+        compositionengine::DisplayCreationArgsBuilder& builder, bool allowHalVirtualDisplay) {
+    if (auto& generator = mVirtualDisplayIdGenerators.hal; generator && allowHalVirtualDisplay) {
         if (const auto halIdOpt = generateVirtualDisplayId(*generator)) {
             if (getHwComposer().allocateVirtualDisplay(*halIdOpt, resolution, &format) &&
                 acquireVirtualDisplaySnapshot(*halIdOpt, uniqueId)) {
@@ -4413,8 +4396,42 @@ void SurfaceFlinger::processDisplayAdded(const wp<IBinder>& displayToken,
         builder.setMaxLayerPictureProfiles(
                 getHwComposer().getMaxLayerPictureProfiles(physical->id));
     } else {
-        virtualDisplayIdVariantOpt =
-                acquireVirtualDisplay(resolution, pixelFormat, state.uniqueId, builder);
+        bool allowHalVirtualDisplay = false;
+        for (const auto& name :
+             base::Split(base::GetProperty("debug.sf.display_white_lists", ""), ":")) {
+            if (!name.empty() && state.displayName.find(name) != std::string::npos) {
+                allowHalVirtualDisplay = true;
+                break;
+            }
+        }
+
+        // DMS generates virtual:<package>,<uid>,<name>,<index> or virtual:<package>:<id>.
+        std::string ownerPackage;
+        if (base::StartsWith(state.uniqueId, "virtual:")) {
+            const auto packageEnd = state.uniqueId.find_first_of(",:", 8);
+            if (packageEnd != std::string::npos) {
+                ownerPackage = state.uniqueId.substr(8, packageEnd - 8);
+            }
+        }
+        // Entries match an exact owner package or a uniqueId type followed by ':'.
+        for (const auto& entry :
+             base::Split(base::GetProperty("debug.sf.display_package_white_lists", ""), ":")) {
+            if (!entry.empty() &&
+                (entry == ownerPackage || base::StartsWith(state.uniqueId, entry + ":"))) {
+                allowHalVirtualDisplay = true;
+                break;
+            }
+        }
+
+        // Keep the allocator alive for other displays; eligibility is per display.
+        if (allowHalVirtualDisplay && !mVirtualDisplayIdGenerators.hal) {
+            enableHalVirtualDisplays(true);
+        }
+        ALOGI("Virtual display '%s': uniqueId='%s', ownerPackage='%s', allowHal=%d",
+              state.displayName.c_str(), state.uniqueId.c_str(), ownerPackage.c_str(),
+              allowHalVirtualDisplay);
+        virtualDisplayIdVariantOpt = acquireVirtualDisplay(resolution, pixelFormat, state.uniqueId,
+                                                         builder, allowHalVirtualDisplay);
         LOG_ALWAYS_FATAL_IF(!virtualDisplayIdVariantOpt);
     }
 
